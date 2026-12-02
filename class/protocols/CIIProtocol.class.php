@@ -45,6 +45,7 @@ dol_include_once('einvoicing/class/protocols/AbstractProtocol.class.php');
 dol_include_once('einvoicing/class/protocols/CommonProtocol.class.php');
 dol_include_once('einvoicing/class/einvoicing.class.php');
 dol_include_once('einvoicing/class/utils/EmbeddedXmlReader.class.php');
+dol_include_once('einvoicing/class/utils/ReceivedXmlLoader.class.php');
 dol_include_once('einvoicing/class/utils/SupplierInvoiceHelper.class.php');
 dol_include_once('einvoicing/lib/einvoicing.lib.php');
 
@@ -1348,14 +1349,14 @@ class CIIProtocol extends AbstractProtocol
 				? DOL_URL_ROOT.'/fourn/facture/card.php?id='.$conflictingId
 				: DOL_URL_ROOT.'/fourn/facture/list.php?search_refsupplier='.urlencode($parsedHeader['documentno'] ?? '').'&socid='.(int) $socId;
 
-			$action = $langs->trans('FixTheAmountOrModifySupplierRef', $langs->transnoentitiesnoconv("EInvRefSupplierBill"), $parsedHeader['documentno'] ?? '', $langs->trans("Duplicate"));
+			$action = $langs->transnoentitiesnoconv('FixTheAmountOrModifySupplierRef', $langs->transnoentitiesnoconv("EInvRefSupplierBill"), dol_escape_htmltag((string) ($parsedHeader['documentno'] ?? '')), $langs->trans("Duplicate"));
 			$action .= ' <a class="butAction small smallpaddingimp nomarginleft" href="' . $modifyurl . '" target="_blank">';
 			$action .= '<i class="fas fa-pen"></i> ';
 			$action .= $langs->trans('ModifySupplierInvoice');
 			$action .= '</a>';
 
 			$message = $conflictingId > 0
-				? $langs->trans('SupplierInvoiceBadAmountDetail', $parsedHeader['documentno'] ?? '', price($conflictingTotal), price($announcedTotalTtc))
+				? $langs->transnoentitiesnoconv('SupplierInvoiceBadAmountDetail', dol_escape_htmltag((string) ($parsedHeader['documentno'] ?? '')), price($conflictingTotal), price($announcedTotalTtc))
 				: SupplierInvoiceHelper::refLookupErrorMessage($supplierInvoiceId, $parsedHeader['documentno'] ?? '', 'while checking whether it was already imported');
 
 			// Nothing is stored while the reference stays ambiguous, so the flow is postponed rather
@@ -1365,7 +1366,7 @@ class CIIProtocol extends AbstractProtocol
 				'res' => -1,
 				'postponeflow' => 1,
 				'message' => $message,
-				'businessmessage' => $langs->trans('SupplierInvoiceFoundButWithdifferentAmount', $parsedHeader['documentno'] ?? '', $parsedHeader['grandTotalAmount'] ?? 0),
+				'businessmessage' => $langs->transnoentitiesnoconv('SupplierInvoiceFoundButWithdifferentAmount', dol_escape_htmltag((string) ($parsedHeader['documentno'] ?? '')), $parsedHeader['grandTotalAmount'] ?? 0),
 				'actioncode' => 'SUPPLIER_INVOICE_FOUND_WITH_BAD_AMOUNT',
 				'actionurl' => 'none',
 				'actiondata' => array('supplierref' => $parsedHeader['documentno'], 'socid' => (int) $socId, 'expectedamount' => $announcedTotalTtc, 'existinginvoiceid' => $conflictingId, 'existingamount' => $conflictingTotal),
@@ -2110,14 +2111,9 @@ class CIIProtocol extends AbstractProtocol
 	 */
 	private function initXPath($xml)
 	{
-		$doc = new \DOMDocument();
-		$previous = libxml_use_internal_errors(true);
-		if (!$doc->loadXML(self::stripStrayXmlDeclarations($xml))) {
-			$error = libxml_get_last_error();
-			dol_syslog(__METHOD__ . ' received XML is not well formed: ' . ($error ? trim($error->message) . ' (line ' . $error->line . ')' : 'unknown error'), LOG_ERR, 0, '_einvoicing');
-		}
-		libxml_clear_errors();
-		libxml_use_internal_errors($previous);
+		// Every received document goes through the loader: a DOCTYPE is refused (entity expansion
+		// can exhaust the synchronization) and the parse never opens a network connection.
+		$doc = ReceivedXmlLoader::loadString(self::stripStrayXmlDeclarations($xml), __METHOD__);
 
 		$xpath = new \DOMXPath($doc);
 		$xpath->registerNamespace('rsm', 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100');
@@ -5627,8 +5623,8 @@ class CIIProtocol extends AbstractProtocol
 	public static function removeAttachmentFromXml(string $xmlData, string $note = self::ATTACHMENT_REMOVED_NOTE): string
 	{
 		$xmlData = self::stripStrayXmlDeclarations($xmlData);
-		$xmlDoc = new DOMDocument();
-		if (!$xmlDoc->loadXML($xmlData)) {
+		$xmlDoc = ReceivedXmlLoader::loadString($xmlData, __METHOD__);
+		if ($xmlDoc->documentElement === null) {
 			throw new Exception(__METHOD__ . " : failed to load XML data");
 		}
 
@@ -5670,9 +5666,8 @@ class CIIProtocol extends AbstractProtocol
 			return $attachments;
 		}
 
-		$xmlDoc = new DOMDocument();
-		$xmlData = self::stripStrayXmlDeclarations($xmlData);
-		if (!@$xmlDoc->loadXML($xmlData)) {
+		$xmlDoc = ReceivedXmlLoader::loadString(self::stripStrayXmlDeclarations($xmlData), __METHOD__);
+		if ($xmlDoc->documentElement === null) {
 			dol_syslog(__METHOD__ . " failed to load XML data, no attachment extracted", LOG_WARNING, 0, '_einvoicing');
 			return $attachments;
 		}
