@@ -636,6 +636,7 @@ class FacturXProtocol extends CIIProtocol
 		return array('header' => $parsedHeader, 'lines' => $parsedLines, 'xml' => $embeddedXml);
 	}
 
+
 	/**
 	 * The files a received Factur-X carries beside its invoice XML, such as the PDF the vendor issued.
 	 *

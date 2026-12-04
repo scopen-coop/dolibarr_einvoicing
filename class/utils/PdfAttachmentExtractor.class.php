@@ -280,10 +280,12 @@ class PdfAttachmentExtractor extends tcpdi_parser
 			$index = array(array(PDF_TYPE_NUMERIC, 0), isset($dict['/Size']) ? $dict['/Size'] : array(PDF_TYPE_NUMERIC, count($rows)));
 		}
 		$row = 0;
-		for ($i = 1; $i < count($index); $i += 2) {
+		$countIndex=count($index);
+		for ($i = 1; $i < $countIndex; $i += 2) {
 			$number = (int) $index[$i - 1][1];
 			$end = $number + (int) $index[$i][1];
-			for (; $number < $end && $row < count($rows); $number++, $row++) {
+			$countRows=count($rows);
+			for (; $number < $end && $row < $countRows; $number++, $row++) {
 				$fields = array($widths[0] ? 0 : 1, 0, 0);		// the type is 1 when its field is left out
 				$byte = 0;
 				for ($field = 0; $field < 3; $field++) {
@@ -324,7 +326,8 @@ class PdfAttachmentExtractor extends tcpdi_parser
 		$stride = $rowLength + ($png ? 1 : 0);
 		$rows = array();
 		$previous = array_fill(0, $rowLength, 0);
-		for ($offset = 0; $rowLength > 0 && $offset + $stride <= count($bytes); $offset += $stride) {
+		$countBytes=count($bytes);
+		for ($offset = 0; $rowLength > 0 && $offset + $stride <= $countBytes; $offset += $stride) {
 			if (!$png) {
 				$rows[] = array_slice($bytes, $offset, $rowLength);
 				continue;
@@ -379,7 +382,8 @@ class PdfAttachmentExtractor extends tcpdi_parser
 		$stream = $this->decodeStream($object[1][1], $object[2][1]);
 		$first = (int) $object[1][1]['/First'][1];
 		$pairs = preg_split('/\s+/', trim(substr($stream[0], 0, $first)));
-		for ($i = 1; $i < count($pairs); $i += 2) {
+		$countPairs=count($pairs);
+		for ($i = 1; $i < $countPairs; $i += 2) {
 			$this->objstreamobjs[$pairs[$i - 1]] = array($key, (int) $pairs[$i] + $first);
 		}
 	}
@@ -547,44 +551,6 @@ class PdfAttachmentExtractor extends tcpdi_parser
 		}
 
 		return $stream;
-	}
-
-	/**
-	 * FlateDecode
-	 * Decompresses data encoded using the zlib/deflate compression method, reproducing the original text or binary data.
-	 * @param $data (string) Data to decode.
-	 * @return Decoded data string.
-	 * @since 1.0.000 (2011-05-23)
-	 * @public static
-	 */
-	public static function decodeFilterFlateDecode($data)
-	{
-		// initialize string to return
-		$decodeMemoryLimit=0;
-		$decoded = @gzuncompress($data);
-		if (false === $decoded) {
-			// If gzuncompress() failed, try again using the compress.zlib://
-			// wrapper to decode it in a file-based context.
-			// See: https://www.php.net/manual/en/function.gzuncompress.php#79042
-			// Issue: https://github.com/smalot/pdfparser/issues/592
-			$ztmp = tmpfile();
-			if (false != $ztmp) {
-				fwrite($ztmp, "\x1f\x8b\x08\x00\x00\x00\x00\x00".$data);
-				$file = stream_get_meta_data($ztmp)['uri'];
-				if (0 === $decodeMemoryLimit) {
-					$decoded = file_get_contents('compress.zlib://'.$file);
-				} else {
-					$decoded = file_get_contents('compress.zlib://'.$file, false, null, 0, $decodeMemoryLimit);
-				}
-				fclose($ztmp);
-			}
-		}
-
-		if (false === is_string($decoded) || '' === $decoded) {
-			// If the decoded string is empty, that means decoding failed.
-			throw new \Exception('decodeFilterFlateDecode: invalid data');
-		}
-		return $decoded;
 	}
 
 	/**
