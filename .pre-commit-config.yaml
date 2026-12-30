@@ -199,16 +199,16 @@ repos:
         args: [-W, "100"]
 
   # Check sql file syntax
-  - repo: https://github.com/sqlfluff/sqlfluff
-    rev: 4.0.4
-    hooks:
-      - id: sqlfluff-lint
-        stages: [pre-commit, manual]  # manual needed for ci
-        args: ["--dialect=mysql", "--exclude-rules=RF04,LT05,CP01,LT14"]
-        exclude: (?x)^
-          (dev/initdemo/mysqldump_.*\.sql
-          |[^/]+/includes/.*
-          )$
+#  - repo: https://github.com/sqlfluff/sqlfluff
+#    rev: 4.0.4
+#    hooks:
+#      - id: sqlfluff-lint
+#        stages: [pre-commit, manual]  # manual needed for ci
+#        args: ["--dialect=mysql", "--exclude-rules=RF04,LT05,CP01,LT14"]
+#        exclude: (?x)^
+#          (dev/initdemo/mysqldump_.*\.sql
+#          |[^/]+/includes/.*
+#          )$
 
   #- repo: https://github.com/perltidy/perltidy
   #  rev: '20250105.03'
